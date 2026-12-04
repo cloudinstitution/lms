@@ -13,7 +13,7 @@ export interface StaffRoleDef {
 
 export const STAFF_ROLES: StaffRoleDef[] = [
   { role: "admin", roleId: 1, label: "Administrator", description: "Full access, including creating users and roles.", sections: null },
-  { role: "teacher", roleId: 2, label: "Teacher", description: "Students, courses, schedule, assessments, attendance, projects.", sections: ["students", "courses", "schedule", "assessments", "programming", "company-questions", "attendance", "projects", "notifications", "settings"] },
+  { role: "teacher", roleId: 2, label: "Teacher", description: "Students, courses, schedule, assessments, attendance, projects.", sections: ["students", "courses", "schedule", "assessments", "programming", "company-questions", "mock-questions", "attendance", "projects", "notifications", "settings"] },
   { role: "hr", roleId: 3, label: "HR Manager", description: "HR & Employees: employees, attendance, leaves, payslips, offer and internship letters.", sections: ["hr", "notifications"] },
   { role: "placement", roleId: 4, label: "Placement Officer", description: "Jobs (incl. automatic job search), company questions, students, certificates.", sections: ["job", "company-questions", "students", "certificates", "notifications"] },
   { role: "accounts", roleId: 5, label: "Accounts / Counsellor", description: "Enrollments, payment requests, course fees, students.", sections: ["enrollments", "students", "notifications"] },
@@ -23,7 +23,7 @@ export const STAFF_ROLES: StaffRoleDef[] = [
 export const ADMIN_SECTIONS: { key: string; label: string }[] = [
   { key: "students", label: "Students" }, { key: "enrollments", label: "Enrollments" }, { key: "hr", label: "HR & Employees" },
   { key: "course-quizzes", label: "Course Quizzes" }, { key: "courses", label: "Courses" }, { key: "schedule", label: "Schedule" },
-  { key: "assessments", label: "Assessments" }, { key: "programming", label: "Programming" }, { key: "company-questions", label: "Company Questions" },
+  { key: "assessments", label: "Assessments" }, { key: "programming", label: "Programming" }, { key: "company-questions", label: "Company Questions" }, { key: "mock-questions", label: "Mock Interview Questions" },
   { key: "attendance", label: "Attendance" }, { key: "job", label: "Jobs" }, { key: "projects", label: "Projects" },
   { key: "certificates", label: "Certificates" }, { key: "notifications", label: "Notifications" }, { key: "settings", label: "Settings" },
 ]

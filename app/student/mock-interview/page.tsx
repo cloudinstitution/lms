@@ -22,6 +22,8 @@ export default function MockInterviewPage() {
   const [loadError, setLoadError] = useState("")
   const [topics, setTopics] = useState<Topic[]>([])
   const [levels, setLevels] = useState<string[]>([])
+  const [sections, setSections] = useState<Record<string, { section: string; count: number }[]>>({})
+  const [section, setSection] = useState("")
   const [history, setHistory] = useState<any[]>([])
   const [phase, setPhase] = useState<"setup" | "interview" | "report">("setup")
   const [topic, setTopic] = useState<Topic | null>(null)
@@ -40,7 +42,7 @@ export default function MockInterviewPage() {
   const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window
   const SR = typeof window !== "undefined" ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition : null
 
-  const load = useCallback(() => api("/api/student/interview").then((d) => { setReady(d.ready); setLoadError(""); setTopics(d.topics); setLevels(d.levels); setHistory(d.history) }).catch((e) => { setReady(false); setLoadError(err(e)) }), [])
+  const load = useCallback(() => api("/api/student/interview").then((d) => { setReady(d.ready); setLoadError(""); setTopics(d.topics); setLevels(d.levels); setSections(d.sections ?? {}); setHistory(d.history) }).catch((e) => { setReady(false); setLoadError(err(e)) }), [])
   useEffect(() => { load() }, [load])
 
   const speak = useCallback((text: string) => {
@@ -55,7 +57,7 @@ export default function MockInterviewPage() {
     if (!topic) return toast.error("Choose a topic first")
     setBusy(true)
     try {
-      const d = await api("/api/student/interview", { method: "POST", body: { action: "start", topic: topic.id, level, total } })
+      const d = await api("/api/student/interview", { method: "POST", body: { action: "start", topic: topic.id, level, total, section } })
       setTurns([]); setFeedback(null); setReport(null); setAnswer(""); setQuestion(d.question); setNumber(1); setPhase("interview"); speak(d.question)
     } catch (e) { toast.error(err(e)) } finally { setBusy(false) }
   }
@@ -68,7 +70,7 @@ export default function MockInterviewPage() {
     setBusy(true)
     const transcript = [...turns, { question, answer: text }]
     try {
-      const d = await api("/api/student/interview", { method: "POST", body: { action: "answer", topic: topic.id, level, total, transcript } })
+      const d = await api("/api/student/interview", { method: "POST", body: { action: "answer", topic: topic.id, level, total, section, transcript } })
       const done = [...turns, { question, answer: text || "(skipped)", score: d.evaluation.score }]
       setTurns(done); setFeedback(d.evaluation); setAnswer("")
       if (d.report) { setReport(d.report); setPhase("report"); load() } else { setQuestion(d.question); setNumber(d.number); speak(d.question) }
@@ -102,9 +104,15 @@ export default function MockInterviewPage() {
               <CardHeader><CardTitle className="text-base">1. Choose a topic</CardTitle></CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                  {topics.map((t) => <button key={t.id} onClick={() => setTopic(t)} className={`rounded-md border p-3 text-left text-sm transition ${topic?.id === t.id ? "border-purple-600 bg-purple-50 font-medium dark:bg-purple-950/30" : "hover:bg-slate-50 dark:hover:bg-slate-900"}`}>{t.label}</button>)}
+                  {topics.map((t) => <button key={t.id} onClick={() => { setTopic(t); setSection("") }} className={`rounded-md border p-3 text-left text-sm transition ${topic?.id === t.id ? "border-purple-600 bg-purple-50 font-medium dark:bg-purple-950/30" : "hover:bg-slate-50 dark:hover:bg-slate-900"}`}>{t.label}</button>)}
                 </div>
                 <div className="flex flex-wrap items-end gap-4">
+                  {topic && (sections[topic.id]?.length ?? 0) > 0 && (
+                    <label className="text-xs text-muted-foreground">Focus on<select className="mt-1 block h-10 rounded-md border bg-background px-3 text-sm text-foreground" value={section} onChange={(e) => setSection(e.target.value)}>
+                      <option value="">All scenario questions ({sections[topic.id].reduce((a, x) => a + x.count, 0)})</option>
+                      {sections[topic.id].map((x) => <option key={x.section} value={x.section}>{x.section} ({x.count})</option>)}
+                    </select></label>
+                  )}
                   <label className="text-xs text-muted-foreground">Level<select className="mt-1 block h-10 rounded-md border bg-background px-3 text-sm text-foreground" value={level} onChange={(e) => setLevel(e.target.value)}>{levels.map((l) => <option key={l}>{l}</option>)}</select></label>
                   <label className="text-xs text-muted-foreground">Questions<select className="mt-1 block h-10 rounded-md border bg-background px-3 text-sm text-foreground" value={total} onChange={(e) => setTotal(Number(e.target.value))}>{[3, 5, 8, 10].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
                   {canSpeak && <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={speakOn} onChange={(e) => setSpeakOn(e.target.checked)} />Read questions aloud</label>}

@@ -2045,3 +2045,49 @@ test("Office location: coordinates are read from pasted text and Google Maps lin
   assert.deepEqual(parseLatLng("https://www.google.com/maps/place/X/data=!3d12.9101!4d77.5999"), { lat: 12.9101, lng: 77.5999 })
   for (const bad of ["", "hello", "91.5, 77", "12.9, 181", "12"]) assert.equal(parseLatLng(bad), null, bad)
 })
+
+test("Mock interview question bank: admin manages scenario questions by topic/section, the AI asks them and judges against the model answer", async () => {
+  const Q = await import("../../app/api/admin/mock-questions/route"), QI = await import("../../app/api/admin/mock-questions/[id]/route"), I = await import("../../app/api/student/interview/route")
+  const { AWS_SCENARIO_QUESTIONS } = await import("../../lib/server/mock-seed-aws")
+  const ad = await admin(), jn = await john(), realFetch = globalThis.fetch
+  const seen: any[] = []; let reply: (b: any) => string = () => "{}"
+  globalThis.fetch = (async (_u: any, init: any) => { const body = JSON.parse(init.body); seen.push(body); return new Response(JSON.stringify({ content: [{ type: "text", text: reply(body) }] })) }) as any
+  process.env.ANTHROPIC_API_KEY = "sk-test"
+  try {
+    // the PDF has 21 questions: EC2 7, S3 7, VPC 7
+    assert.equal(AWS_SCENARIO_QUESTIONS.length, 21); for (const sec of ["EC2", "S3", "VPC"]) assert.equal(AWS_SCENARIO_QUESTIONS.filter((q) => q.section === sec).length, 7)
+    assert.equal((await call(Q, "GET", "/x", {})).status, 401); assert.equal((await call(Q, "GET", "/x", { cookie: jn })).status, 403, "students can't open it")
+    assert.equal((await call(Q, "POST", "/x", { cookie: ad, origin: "https://evil.example", body: { action: "seed-aws" } })).status, 403)
+    const s1 = (await json(await call(Q, "POST", "/x", { cookie: ad, body: { action: "seed-aws" } }))).body; assert.deepEqual(s1, { added: 21, skipped: 0 })
+    const s2 = (await json(await call(Q, "POST", "/x", { cookie: ad, body: { action: "seed-aws" } }))).body; assert.deepEqual(s2, { added: 0, skipped: 21 }, "seeding twice adds nothing")
+    const list = (await json(await call(Q, "GET", "/x?topic=aws", { cookie: ad }))).body; assert.equal(list.questions.length, 21); assert.ok(list.questions.every((q: any) => q.topic === "aws" && q.model_answer.length > 20))
+    assert.deepEqual([...new Set(list.questions.map((q: any) => q.section))].sort(), ["EC2", "S3", "VPC"])
+    // add / validate / duplicate / edit / switch off / delete
+    for (const bad of [{}, { topic: "nope", question: "A long enough question?", model_answer: "A long enough answer" }, { topic: "aws", question: "short", model_answer: "A long enough answer" }, { topic: "aws", question: "A long enough question?", model_answer: "x" }]) assert.equal((await call(Q, "POST", "/x", { cookie: ad, body: bad })).status, 400, JSON.stringify(bad))
+    const mk = (await json(await call(Q, "POST", "/x", { cookie: ad, body: { topic: "aws", section: "IAM", question: "How do you give a third-party account access to your S3 bucket?", model_answer: "Use a cross-account IAM role with an external ID, or a bucket policy naming the account." } }))).body.question
+    assert.equal(mk.level, "Any"); assert.equal(mk.active, true)
+    assert.equal((await call(Q, "POST", "/x", { cookie: ad, body: { topic: "aws", section: "IAM", question: "how do you give a THIRD-party account access to your S3 bucket", model_answer: "Another answer that is long enough." } })).status, 409, "duplicates are refused")
+    const ed = await json(await call(QI, "PATCH", "/x", { cookie: ad, body: { level: "Advanced" } }, { id: mk.id })); assert.equal(ed.body.question.level, "Advanced")
+    assert.equal((await call(QI, "PATCH", "/x", { cookie: ad, body: { active: false } }, { id: "nope" })).status, 404)
+
+    // the student sees the sections, and the interview asks bank questions without calling the AI for the first one
+    const g = (await json(await call(I, "GET", "/x", { cookie: jn }))).body; assert.deepEqual(g.sections.aws.map((x: any) => x.section), ["EC2", "IAM", "S3", "VPC"]); assert.equal(g.sections.aws.find((x: any) => x.section === "EC2").count, 7)
+    const st = (await json(await call(I, "POST", "/x", { cookie: jn, body: { action: "start", topic: "aws", level: "Fresher", total: 3, section: "VPC" } }))).body
+    assert.equal(seen.length, 0, "no AI call needed to pick the first question"); assert.equal(st.from_bank, true)
+    const vpcQs = AWS_SCENARIO_QUESTIONS.filter((q) => q.section === "VPC"); assert.ok(vpcQs.some((q) => q.question === st.question), "a VPC question")
+    // answer: the AI gets the reference answer; the next question comes from the bank, not the AI, and is never a repeat
+    reply = () => JSON.stringify({ evaluation: { score: 7, feedback: "Good.", better_answer: "Cover NAT and routes." } })
+    const a1 = (await json(await call(I, "POST", "/x", { cookie: jn, body: { action: "answer", topic: "aws", level: "Fresher", total: 3, section: "VPC", transcript: [{ question: st.question, answer: "I would check the route table." }] } }))).body
+    const body1 = seen[0]; assert.match(body1.system, /reference_answer/); assert.match(body1.messages[0].content, /reference_answer/); assert.ok(body1.messages[0].content.includes(vpcQs.find((q) => q.question === st.question)!.model_answer.slice(0, 30)))
+    assert.notEqual(a1.question, st.question); assert.ok(vpcQs.some((q) => q.question === a1.question)); assert.equal(a1.number, 2); assert.doesNotMatch(body1.messages[0].content, /"question":"[^"]*","candidate_answer":[^}]*"question"/)
+    assert.doesNotMatch(body1.messages[0].content, /ask question 2/, "the AI is told not to invent the next question")
+    // a topic with no bank questions still works fully with AI-generated questions
+    reply = () => JSON.stringify({ question: "What is a Python decorator?" })
+    const py = (await json(await call(I, "POST", "/x", { cookie: jn, body: { action: "start", topic: "python", total: 3 } }))).body; assert.equal(py.question, "What is a Python decorator?"); assert.equal(py.from_bank, undefined)
+    // switched-off questions are not asked
+    for (const q of list.questions) await call(QI, "PATCH", "/x", { cookie: ad, body: { active: false } }, { id: q.id })
+    await call(QI, "PATCH", "/x", { cookie: ad, body: { active: false } }, { id: mk.id })
+    assert.equal(((await json(await call(I, "GET", "/x", { cookie: jn }))).body.sections.aws ?? []).length, 0)
+    assert.equal((await call(QI, "DELETE", "/x", { cookie: ad }, { id: mk.id })).status, 200); assert.equal((await call(QI, "DELETE", "/x", { cookie: ad }, { id: mk.id })).status, 404)
+  } finally { globalThis.fetch = realFetch; delete process.env.ANTHROPIC_API_KEY }
+})

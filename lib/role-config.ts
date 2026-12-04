@@ -1,6 +1,6 @@
 "use client"
 
-import {
+import { MessageSquare,
     Award,
     Bell,
     BookOpen,
@@ -47,6 +47,7 @@ export const roleConfigs: Record<string, RoleConfig> = {
       { name: "Assessments", href: "/admin/assessments", icon: FileText },
       { name: "Programming", href: "/admin/programming", icon: FileText },
       { name: "Company Questions", href: "/admin/company-questions", icon: Briefcase },
+      { name: "Mock Interview Questions", href: "/admin/mock-questions", icon: MessageSquare },
       { name: "Attendance", href: "/admin/attendance", icon: QrCode },
       { name: "Jobs", href: "/admin/job", icon: Building2 },
       { name: "Projects", href: "/admin/projects", icon: FolderCheck },
@@ -66,6 +67,7 @@ export const roleConfigs: Record<string, RoleConfig> = {
       { name: "Assessments", href: "/admin/assessments", icon: FileText },
       { name: "Programming", href: "/admin/programming", icon: FileText },
       { name: "Company Questions", href: "/admin/company-questions", icon: Briefcase },
+      { name: "Mock Interview Questions", href: "/admin/mock-questions", icon: MessageSquare },
       { name: "Attendance", href: "/admin/attendance", icon: QrCode },
       { name: "Projects", href: "/admin/projects", icon: FolderCheck },
       { name: "Notifications", href: "/admin/notifications", icon: Bell },
