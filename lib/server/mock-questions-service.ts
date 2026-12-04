@@ -118,7 +118,7 @@ export async function extractQuestionsFromPdf(base64: unknown): Promise<{ questi
   const used = chunks.slice(0, MAX_CHUNKS), found: DraftQuestion[] = []
   for (const c of used) {
     let out: any
-    for (let i = 0; i < 2 && !out; i++) { try { out = jsonFrom(await askClaude(EXTRACT_SYSTEM, `Document text:\n\n${c}`, 8000)) } catch (e) { if (e instanceof ApiError) throw e } }
+    for (let i = 0; i < 2 && !out; i++) { try { out = jsonFrom(await askClaude(EXTRACT_SYSTEM, `Document text:\n\n${c}`, 8000, true)) } catch (e) { if (e instanceof ApiError) throw e } }
     if (!out) throw new ApiError(502, "The AI couldn't read the questions from that PDF. Please try again.")
     for (const q of Array.isArray(out.questions) ? out.questions : []) {
       const question = cap(q?.question, 600), model_answer = cap(q?.model_answer, 3000)

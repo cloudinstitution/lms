@@ -2113,6 +2113,14 @@ test("Mock interview questions: admin uploads a PDF, the AI extracts questions t
     assert.equal((await call(Q, "POST", "/x", { cookie: ad, body: { action: "pdf-preview" } })).status, 400)
     assert.equal((await call(Q, "POST", "/x", { cookie: ad, body: { action: "pdf-preview", data: Buffer.alloc(3.2 * 1024 * 1024, 1).toString("base64") } })).status, 400, "over 3 MB")
     assert.equal(seen.length, 0, "bad files never reach the AI")
+    // when the AI service refuses (e.g. a bad key) the admin is told why, without the key
+    globalThis.fetch = (async () => new Response(JSON.stringify({ error: { type: "authentication_error", message: "invalid x-api-key" } }), { status: 401 })) as any
+    const bad = await json(await call(Q, "POST", "/x", { cookie: ad, body: { action: "pdf-preview", data: pdf } })); assert.equal(bad.status, 502)
+    assert.match(bad.body.error, /HTTP 401: invalid x-api-key/); assert.match(bad.body.error, /ANTHROPIC_API_KEY/); assert.ok(!JSON.stringify(bad.body).includes("sk-test"))
+    globalThis.fetch = (async (_u: any, init: any) => { const b = JSON.parse(init.body); seen.push(b); return new Response(JSON.stringify({ content: [{ type: "text", text: "```json\n" + JSON.stringify({ questions: [
+      { section: "Images", question: "Your image is 2 GB. How do you shrink it?", model_answer: "- Multi-stage builds\n- Slim base image\n- .dockerignore" },
+      { section: "Networking", question: "Two containers cannot reach each other. What do you check?", model_answer: "Same user-defined network, service names, ports, firewall." },
+      { section: "x", question: "short", model_answer: "short" }] }) + "\n```" }] })) }) as any
     const pv = await json(await call(Q, "POST", "/x", { cookie: ad, body: { action: "pdf-preview", data: pdf } })); assert.equal(pv.status, 200)
     assert.equal(pv.body.questions.length, 2, "too-short entries are dropped"); assert.equal(pv.body.questions[0].section, "Images"); assert.equal(pv.body.pages, 1); assert.equal(pv.body.truncated, false)
     assert.match(seen[0].messages[0].content, /Multi-stage|multi-stage|shrink/); assert.match(seen[0].system, /untrusted/)
