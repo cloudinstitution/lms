@@ -1495,9 +1495,10 @@ test("Mock interview: students only, AI asks/evaluates/reports topic by topic, v
 
     // the last answer returns the final report and stores it
     reply = () => JSON.stringify({ evaluation: { score: 6, feedback: "OK", better_answer: "..." }, report: { overall_score: 140, verdict: "Solid fresher.", strengths: ["Clear basics"], improvements: ["Practise commands"], study_next: ["systemd", "iptables"], per_question: [{ summary: "Good" }, { summary: "Fine" }, { summary: "Weak" }] } })
-    const fin = (await json(await call(I, "POST", "/x", { cookie: jn, body: { action: "answer", topic: "linux", level: "Fresher", total: 3, transcript: [{ question: "Q1?", answer: "a1", score: 8 }, { question: "Q2?", answer: "a2", score: 5 }, { question: "Q3?", answer: "a3" }] } }))).body
+    const fin = (await json(await call(I, "POST", "/x", { cookie: jn, body: { action: "answer", topic: "linux", level: "Fresher", total: 3, leaves: 2, transcript: [{ question: "Q1?", answer: "a1", score: 8 }, { question: "Q2?", answer: "a2", score: 5 }, { question: "Q3?", answer: "a3" }] } }))).body
     assert.equal(fin.report.overall_score, 100, "overall score is clamped"); assert.deepEqual(fin.report.per_question.map((p: any) => p.score), [8, 5, 6]); assert.deepEqual(fin.report.study_next, ["systemd", "iptables"]); assert.ok(fin.id)
     const hist = (await json(await call(I, "GET", "/x", { cookie: jn }))).body.history
+    assert.equal(hist[0].integrity.leaves, 2, "times the student left the interview window are stored")
     assert.equal(hist.length, 1); assert.equal(hist[0].topic, "linux"); assert.equal(hist[0].topic_label, "Linux Administration"); assert.equal(hist[0].transcript.length, 3)
 
     // bad input and AI failures

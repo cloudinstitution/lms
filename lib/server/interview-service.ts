@@ -137,7 +137,7 @@ export async function answerInterview(user: StudentUser, input: any) {
     return { evaluation, question, number: last + 1, total }
   }
   const report = reportOf(out?.report, turns)
-  const doc = { student_id: user.studentId, student_doc_id: user.docId, name: user.name, topic: topic.id, topic_label: topic.label, level, total, overall_score: report.overall_score, report, transcript: turns, created_at: new Date().toISOString() }
+  const doc = { student_id: user.studentId, student_doc_id: user.docId, name: user.name, topic: topic.id, topic_label: topic.label, level, total, integrity: { leaves: num(input?.leaves, 0, 50) }, overall_score: report.overall_score, report, transcript: turns, created_at: new Date().toISOString() }
   const ref = getDb().collection("mock_interviews").doc()
   await ref.set(doc)
   return { evaluation, report, id: ref.id }
