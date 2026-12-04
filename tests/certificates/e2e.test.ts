@@ -2092,3 +2092,36 @@ test("Mock interview question bank: admin manages scenario questions by topic/se
     assert.equal((await call(QI, "DELETE", "/x", { cookie: ad }, { id: mk.id })).status, 200); assert.equal((await call(QI, "DELETE", "/x", { cookie: ad }, { id: mk.id })).status, 404)
   } finally { globalThis.fetch = realFetch; delete process.env.ANTHROPIC_API_KEY }
 })
+
+test("Mock interview questions: admin uploads a PDF, the AI extracts questions to review, then they are imported (deduped)", async () => {
+  const Q = await import("../../app/api/admin/mock-questions/route")
+  const { jsPDF } = await import("jspdf")
+  const ad = await admin(), jn = await john(), realFetch = globalThis.fetch
+  const mkPdf = (lines: string[]) => { const d = new jsPDF(); lines.forEach((l, i) => d.text(l, 10, 15 + i * 8)); return Buffer.from(d.output("arraybuffer")).toString("base64") }
+  const pdf = mkPdf(["Docker Scenario Questions", "Section: Images", "Q1. Your image is 2 GB. How do you shrink it?", "A: Use multi-stage builds, a slim base image and a .dockerignore.", "Section: Networking", "Q2. Two containers cannot reach each other. What do you check?", "A: Same user-defined network, service names, published ports and firewall."])
+  const seen: any[] = []
+  globalThis.fetch = (async (_u: any, init: any) => { const b = JSON.parse(init.body); seen.push(b); return new Response(JSON.stringify({ content: [{ type: "text", text: "```json\n" + JSON.stringify({ questions: [
+    { section: "Images", question: "Your image is 2 GB. How do you shrink it?", model_answer: "- Multi-stage builds\n- Slim base image\n- .dockerignore" },
+    { section: "Networking", question: "Two containers cannot reach each other. What do you check?", model_answer: "Same user-defined network, service names, ports, firewall." },
+    { section: "x", question: "short", model_answer: "short" }] }) + "\n```" }] })) }) as any
+  try {
+    delete process.env.ANTHROPIC_API_KEY
+    assert.equal((await call(Q, "POST", "/x", { cookie: ad, body: { action: "pdf-preview", data: pdf } })).status, 503, "needs the AI key")
+    process.env.ANTHROPIC_API_KEY = "sk-test"
+    assert.equal((await call(Q, "POST", "/x", { cookie: jn, body: { action: "pdf-preview", data: pdf } })).status, 403)
+    assert.equal((await call(Q, "POST", "/x", { cookie: ad, body: { action: "pdf-preview", data: Buffer.from("not a pdf at all").toString("base64") } })).status, 400)
+    assert.equal((await call(Q, "POST", "/x", { cookie: ad, body: { action: "pdf-preview" } })).status, 400)
+    assert.equal((await call(Q, "POST", "/x", { cookie: ad, body: { action: "pdf-preview", data: Buffer.alloc(3.2 * 1024 * 1024, 1).toString("base64") } })).status, 400, "over 3 MB")
+    assert.equal(seen.length, 0, "bad files never reach the AI")
+    const pv = await json(await call(Q, "POST", "/x", { cookie: ad, body: { action: "pdf-preview", data: pdf } })); assert.equal(pv.status, 200)
+    assert.equal(pv.body.questions.length, 2, "too-short entries are dropped"); assert.equal(pv.body.questions[0].section, "Images"); assert.equal(pv.body.pages, 1); assert.equal(pv.body.truncated, false)
+    assert.match(seen[0].messages[0].content, /Multi-stage|multi-stage|shrink/); assert.match(seen[0].system, /untrusted/)
+    // nothing is saved until the admin imports
+    assert.equal((await json(await call(Q, "GET", "/x?topic=devops", { cookie: ad }))).body.questions.length, 0)
+    const imp = (b: any) => call(Q, "POST", "/x", { cookie: ad, body: { action: "pdf-import", filename: "docker.pdf", ...b } })
+    assert.equal((await imp({ topic: "nope", questions: pv.body.questions })).status, 400); assert.equal((await imp({ topic: "devops", questions: [] })).status, 400)
+    const r1 = (await json(await imp({ topic: "devops", level: "Intermediate", questions: pv.body.questions }))).body; assert.deepEqual(r1, { added: 2, skipped: 0, invalid: 0 })
+    const r2 = (await json(await imp({ topic: "devops", questions: [...pv.body.questions, { section: "", question: "x", model_answer: "y" }] }))).body; assert.deepEqual(r2, { added: 0, skipped: 2, invalid: 1 }, "importing again adds nothing")
+    const qs = (await json(await call(Q, "GET", "/x?topic=devops", { cookie: ad }))).body.questions; assert.equal(qs.length, 2); assert.equal(qs[0].level, "Intermediate"); assert.match(qs[0].source, /docker\.pdf/)
+  } finally { globalThis.fetch = realFetch; delete process.env.ANTHROPIC_API_KEY }
+})

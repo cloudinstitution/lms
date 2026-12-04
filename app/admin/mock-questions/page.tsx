@@ -5,8 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { ApiFailure, api } from "@/lib/certificate-client"
-import { Download, Pencil, Plus, Trash2 } from "lucide-react"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { Download, FileUp, Pencil, Plus, Trash2 } from "lucide-react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 
 type Q = { id: string; topic: string; section: string; question: string; model_answer: string; level: string; active: boolean }
@@ -24,6 +24,33 @@ export default function MockQuestionsPage() {
   const [form, setForm] = useState(blank())
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState<string | null>(null)
+  // import from a PDF: upload → the AI lists the questions it finds → review → import
+  type Draft = { section: string; question: string; model_answer: string; on: boolean }
+  const [pdf, setPdf] = useState<{ file: string; pages: number; truncated: boolean; drafts: Draft[]; topic: string; level: string } | null>(null)
+  const pdfRef = useRef<HTMLInputElement>(null)
+  const readPdf = async (file: File) => {
+    if (!/\.pdf$/i.test(file.name)) return toast.error("Choose a PDF file")
+    if (file.size > 3 * 1024 * 1024) return toast.error("That PDF is over 3 MB. Split it into parts and upload each.")
+    setBusy(true)
+    try {
+      const buf = new Uint8Array(await file.arrayBuffer()); let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000))
+      const d = await api("/api/admin/mock-questions", { method: "POST", body: { action: "pdf-preview", data: btoa(bin) } })
+      setPdf({ file: file.name, pages: d.pages, truncated: d.truncated, topic, level: "Any", drafts: d.questions.map((q: any) => ({ ...q, on: true })) })
+      toast.success(`Found ${d.questions.length} questions. Check them, then import.`)
+    } catch (e) { toast.error(err(e)) } finally { setBusy(false) }
+  }
+  const editDraft = (i: number, patch: Partial<Draft>) => setPdf((p) => p && { ...p, drafts: p.drafts.map((d, j) => (j === i ? { ...d, ...patch } : d)) })
+  const importPdf = async () => {
+    if (!pdf) return
+    const picked = pdf.drafts.filter((d) => d.on)
+    if (picked.length === 0) return toast.error("Select at least one question")
+    setBusy(true)
+    try {
+      const d = await api("/api/admin/mock-questions", { method: "POST", body: { action: "pdf-import", topic: pdf.topic, level: pdf.level, filename: pdf.file, questions: picked.map(({ section, question, model_answer }) => ({ section, question, model_answer })) } })
+      toast.success(`Added ${d.added} question${d.added === 1 ? "" : "s"}${d.skipped ? `; ${d.skipped} were already there` : ""}${d.invalid ? `; ${d.invalid} skipped (too short)` : ""}`)
+      setTopic(pdf.topic); setSection(""); setPdf(null); load()
+    } catch (e) { toast.error(err(e)) } finally { setBusy(false) }
+  }
 
   const load = useCallback(async () => { try { const d = await api("/api/admin/mock-questions"); setTopics(d.topics); setLevels(d.levels); setAll(d.questions) } catch (e) { toast.error(err(e)) } }, [])
   useEffect(() => { load() }, [load])
@@ -61,6 +88,40 @@ export default function MockQuestionsPage() {
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0"><CardTitle className="text-base">AWS scenario questions from the PDF</CardTitle>
           <Button onClick={seed} disabled={busy}><Download className="mr-1 h-4 w-4" />Add the 21 AWS scenario questions</Button></CardHeader>
         <CardContent className="text-sm text-muted-foreground">EC2 (7), S3 (7) and VPC (7), each with its model answer. Safe to click again: questions already added are skipped.</CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0"><CardTitle className="text-base">Add questions from a PDF</CardTitle>
+          <Button variant="outline" disabled={busy} onClick={() => pdfRef.current?.click()}><FileUp className="mr-1 h-4 w-4" />{busy && !pdf ? "Reading the PDF…" : "Upload a PDF"}</Button></CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <input ref={pdfRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) readPdf(f) }} />
+          <p className="text-muted-foreground">Upload any PDF of interview questions (up to 3 MB, text PDFs, not scans). The AI lists the questions and their answers, grouped by the headings in the PDF. You check them and choose the topic before anything is saved.</p>
+          {pdf && (
+            <div className="space-y-3 rounded-md border p-3">
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="text-sm"><b>{pdf.file}</b> · {pdf.pages} page{pdf.pages === 1 ? "" : "s"} · {pdf.drafts.filter((d) => d.on).length} of {pdf.drafts.length} selected</div>
+                <label className="text-xs text-muted-foreground">Add to topic<select className={`${sel} block text-foreground`} value={pdf.topic} onChange={(e) => setPdf({ ...pdf, topic: e.target.value })}>{topics.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select></label>
+                <label className="text-xs text-muted-foreground">Level<select className={`${sel} block text-foreground`} value={pdf.level} onChange={(e) => setPdf({ ...pdf, level: e.target.value })}>{levels.map((l) => <option key={l}>{l}</option>)}</select></label>
+                <Button onClick={importPdf} disabled={busy}>{busy ? "Importing…" : `Import ${pdf.drafts.filter((d) => d.on).length} questions`}</Button>
+                <Button variant="ghost" onClick={() => setPdf(null)}>Cancel</Button>
+              </div>
+              {pdf.truncated && <p className="text-amber-700">The PDF is long, so only the first part was read. Split it and upload the rest separately.</p>}
+              <div className="max-h-[28rem] space-y-2 overflow-y-auto">
+                {pdf.drafts.map((d, i) => (
+                  <div key={i} className={`space-y-2 rounded-md border p-2 ${d.on ? "" : "opacity-50"}`}>
+                    <div className="flex items-center gap-2">
+                      <input type="checkbox" aria-label="Include" checked={d.on} onChange={(e) => editDraft(i, { on: e.target.checked })} />
+                      <Input className="w-32" placeholder="Section" value={d.section} onChange={(e) => editDraft(i, { section: e.target.value })} />
+                      <span className="text-xs text-muted-foreground">#{i + 1}</span>
+                    </div>
+                    <Textarea rows={2} value={d.question} onChange={(e) => editDraft(i, { question: e.target.value })} />
+                    <Textarea rows={3} value={d.model_answer} onChange={(e) => editDraft(i, { model_answer: e.target.value })} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </CardContent>
       </Card>
 
       <div className="flex flex-wrap items-end gap-3">
