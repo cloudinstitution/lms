@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { ApiFailure, api } from "@/lib/certificate-client"
 import { VTU_PLACEHOLDERS, fillVtuTemplate } from "@/lib/server/vtu-email"
 import { parseStudentSheet, type SheetProblem, type SheetStudent } from "@/lib/vtu-sheet"
-import { Download, Eye, FileSpreadsheet, Link2, Mail, Trash2 } from "lucide-react"
+import { Download, Eye, FileSpreadsheet, Link2, Mail, PenLine, Trash2 } from "lucide-react"
 import { copyVerifyLink } from "@/lib/verify-link"
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
@@ -39,7 +39,7 @@ export default function VtuTab() {
 
   const set = (k: keyof ReturnType<typeof blank>) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
   const program = f.program === "__other" ? f.programOther.trim() : f.program
-  const sample = { name: f.candidate_name || "Student name", program: program || "Program", weeks: f.weeks || "15", date: f.offer_date, id: "CI-VTU-2026-001", coordinator: f.coordinator_name || "Coordinator" }
+  const sample = { name: f.candidate_name || "Student name", program: program || "Program", weeks: f.weeks || "15", date: f.offer_date, id: "CI-VTU-2026-001", sign_link: `${typeof window !== "undefined" ? window.location.origin : ""}/sign/vtu/your-private-link`, coordinator: f.coordinator_name || "Coordinator" }
 
   const create = async () => {
     if (f.candidate_name.trim().length < 2) return toast.error("Enter the student's name")
@@ -52,6 +52,12 @@ export default function VtuTab() {
       else toast.warning(`Offer ${d.offer.vtu_id} saved, but the email failed: ${d.email?.error ?? "unknown error"}`, { duration: 9000 })
       setF(blank()); load()
     } catch (e) { toast.error(err(e)) } finally { setBusy(false) }
+  }
+  const copySignLink = async (o: any) => {
+    try {
+      const d = await api(`/api/admin/hr/vtu/${o.id}/sign-link`)
+      try { await navigator.clipboard.writeText(d.url); toast.success(d.signed ? "Already signed. Link copied (it shows the signed letter)." : "Signing link copied. Send it to the student.", { duration: 6000 }) } catch { window.prompt("Copy this signing link:", d.url) }
+    } catch (e) { toast.error(err(e)) }
   }
   const saveDraft = async () => {
     try { await api("/api/admin/hr/vtu/template", { method: "PUT", body: { subject, body } }); setSaved(true); toast.success("Saved as the default email draft") } catch (e) { toast.error(err(e)) }
@@ -218,9 +224,9 @@ export default function VtuTab() {
       </div>
       <div className="overflow-x-auto rounded-md border">
         <table className="w-full text-left text-sm">
-          <thead className="bg-muted/50"><tr>{["ID", "Student", "Program", "Weeks", "Date", "Email", ""].map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead>
+          <thead className="bg-muted/50"><tr>{["ID", "Student", "Program", "Weeks", "Date", "Email", "Signed", ""].map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead>
           <tbody>
-            {shown.length === 0 && <tr><td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">{q ? `No offers match "${q}".` : "No VTU offers yet."}</td></tr>}
+            {shown.length === 0 && <tr><td colSpan={8} className="px-3 py-6 text-center text-muted-foreground">{q ? `No offers match "${q}".` : "No VTU offers yet."}</td></tr>}
             {shown.map((o) => (
               <tr key={o.id} className="border-t">
                 <td className="px-3 py-2 whitespace-nowrap font-mono text-xs">{o.vtu_id}</td>
@@ -229,10 +235,12 @@ export default function VtuTab() {
                 <td className="px-3 py-2">{o.weeks}</td>
                 <td className="px-3 py-2 whitespace-nowrap">{o.offer_date}</td>
                 <td className="px-3 py-2 text-xs">{o.email_status === "sent" ? <span className="text-green-600">Sent</span> : o.email_status === "failed" ? <span className="text-red-600" title={o.email_error}>Failed</span> : <span className="text-muted-foreground">Not sent</span>}</td>
+                <td className="px-3 py-2 text-xs">{o.has_signature ? <span className="text-green-600" title={o.signed_at}>Signed {String(o.signed_at).slice(0, 10)}</span> : <span className="text-amber-600">Waiting</span>}</td>
                 <td className="px-3 py-2 whitespace-nowrap text-right">
                   <Button size="sm" variant="outline" onClick={() => download(o)}><Download className="mr-1 h-4 w-4" />PDF</Button>{" "}
                   <Button size="sm" variant="outline" onClick={() => view(o)}><Eye className="mr-1 h-4 w-4" />Email</Button>{" "}
                   <Button size="sm" variant="outline" onClick={() => resend(o)}><Mail className="mr-1 h-4 w-4" />{o.email_status === "sent" ? "Resend" : "Send"}</Button>{" "}
+                  <Button size="sm" variant="outline" onClick={() => copySignLink(o)}><PenLine className="mr-1 h-4 w-4" />Sign link</Button>{" "}
                   <Button size="sm" variant="outline" onClick={() => copyVerifyLink(o.vtu_id)}><Link2 className="mr-1 h-4 w-4" />Verify link</Button>{" "}
                   <Button size="icon" variant="ghost" onClick={() => remove(o)} aria-label={`Delete ${o.vtu_id}`}><Trash2 className="h-4 w-4" /></Button>
                 </td>

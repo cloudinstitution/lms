@@ -1719,7 +1719,31 @@ test("VTU internships: letter PDF, custom email draft (saved default / per-stude
     assert.equal(m2.subject, "Hello Asha <i> – DevOps"); assert.ok(m2.text.includes("Your 12 weeks of DevOps") && m2.text.includes("{unknown}") && m2.text.includes("Ref CI-VTU-2026-002"))
     assert.ok(m2.html.includes("Asha &lt;i&gt;") && m2.html.includes("&lt;b&gt;Ref") && !m2.html.includes("<b>Ref"), "HTML-escaped")
     const r3 = await json(await call(V, "POST", "/x", { cookie: ad, body: { ...base, candidate_email: "x@example.com", mail_subject: "One-off for {name}", mail_body: "Only for {name}." } }))
-    assert.equal(sent[2].subject, "One-off for Varshitha K"); assert.equal(sent[2].text, "Only for Varshitha K.")
+    assert.equal(sent[2].subject, "One-off for Varshitha K"); assert.match(sent[2].text, /^Only for Varshitha K\.\n\nPlease sign your offer letter online \(compulsory\): https?:\/\/\S+\/sign\/vtu\/[a-f0-9]{48}$/, "a draft without {sign_link} still carries the signing link")
+    // ---- online signing by the intern
+    {
+      const SG = await import("../../app/api/sign/vtu/[token]/route"), SGP = await import("../../app/api/sign/vtu/[token]/pdf/route"), SL = await import("../../app/api/admin/hr/vtu/[id]/sign-link/route")
+      const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMgAAAA8CAYAAAAjW/WRAAADaUlEQVR4Xu3cUa4VIQyA4atxA765A/e/HHfgm0vQTAxxgjC00EJh/i+5ibmewzAthc6Y+PEBAAAAAAAAAAAAAAD++UQw5L5++/47ffrXzx/ELjiLfH0Ofo/AUhQIjjdy2lMgne7HN+Kxys+XeLc2j6ZHtQo49sIJAjygQHC0keePy2sLJG+ZaKHOYZnLqQVyTTz9nJAOy0Sc5KS4vPohHbbuhXH9ube90bw88Tb1BLnbaZeJlLCdrM5xb4HeTSuQ1cHa3a7xm91SW8dpWoGUWN/MafJntsjxas2t9fdJtJcnSwtklVrLJE3i/eiWfkfqhBcZV3xK7Y11rGZ4ZYFEVVpA+WLbaZFZPAP0srq2qEBGd7V8x/bcgU9R24V3Y7VQJTw2D1GBvFmtHZPQbCwj1zmdx8KXEhWIx47vMebJIserVdzSubfGWUFUICexSkIr6dHexryJZVvnXiBWC9JTa7FjDc1C92rD3AvkyakLU5ss6SZyarwktDG1Ii6QNydnBHH7a9c4iAvEy66Bq5GeBqewul+rcTRtmcTyAomslTSL4m5dI2dxzZ1IFrxn++VaINrke3uaj+fC8xzbk+fC61Gaj/ccVQXilWivcWeLtiGMSPeS/rFzZKxkxzyrCgQxeC80713ZSj5PSTumFaZAvJM+kzRR0U6cp9NiZdGU4jlrPuoCkS7kaMn3Ii0GadxW6VlwVjnWjFObpzQPWuoCieDeH0vno0nCRfv5Up/tybLgSovuGj/9pPsofW6FGa1VEqpAJEnPi8MyaV67UElvAdb0xqFWHNULDZLkOJJQBbKr0m5b4l2A2jdOs4tjRC123jHtKpDWLjCyOz6NXdsla78/Xd4CSVuhWiFJFmGkWNfma6mrQFaIlJhoam95SjGzesgd2QTvrMbxYl4gHgtZ0gp4XNdDvpitdsGn0ySdGE8P4617bXUNGr33fL/H3jG0zAqkdGz33kQrGbVxJS1Y7bs12s+vppmv5rORzJx39389ek2y9rrV8wbuY9/nYMVjzJxnfC5P46ecec/hFGYnSEqMVeBL40h+l58iu7Res9RaMQmr3O5kqEBSwEaC7sWy5UNdb9F4PYtZaz6cRXAt9lYink6K1nehY/XmyWocT93PIDP1LvDe7wFHKrVVAAAAAAAAAAAAAP73B/lUhpCyflrLAAAAAElFTkSuQmCC"
+      assert.equal((await call(SL, "GET", "/x", { cookie: jn }, { id: r3.body.offer.id })).status, 403)
+      const link = (await json(await call(SL, "GET", "/x", { cookie: ad }, { id: r3.body.offer.id }))).body; assert.match(link.url, /\/sign\/vtu\/[a-f0-9]{48}$/); assert.equal(link.signed, false)
+      const token = link.url.split("/").pop()!
+      assert.equal((await call(SG, "GET", "/x", {}, { token: "f".repeat(48) })).status, 404); assert.equal((await call(SG, "GET", "/x", {}, { token: "nope" })).status, 404)
+      const info = (await json(await call(SG, "GET", "/x", {}, { token }))).body
+      assert.equal(info.signed, false); assert.equal(info.vtu_id, r3.body.offer.vtu_id); assert.ok(info.scope.length >= 4); assert.ok(!JSON.stringify(info).includes("@example.com"), "no email on the public page")
+      const before = sent.length
+      for (const bad of [{ name: "Varshitha K", signature: png }, { accept: true, name: "V", signature: png }, { accept: true, name: "Varshitha K" }, { accept: true, name: "Varshitha K", signature: "data:image/png;base64,AAAA" }, { accept: true, name: "Varshitha K", signature: "data:image/jpeg;base64,/9j/" + "A".repeat(600) }])
+        assert.equal((await call(SG, "POST", "/x", { body: bad }, { token })).status, 400, JSON.stringify(bad).slice(0, 80))
+      assert.equal((await call(SG, "POST", "/x", { body: { accept: true, name: "Varshitha K", signature: png } }, { token: "f".repeat(48) })).status, 404)
+      assert.equal(sent.length, before)
+      const ok = await call(SG, "POST", "/x", { body: { accept: true, name: "Varshitha K", signature: png } }, { token }); assert.equal(ok.status, 201)
+      const okb = (await json(ok)).body; assert.equal(okb.signed, true); assert.equal(okb.emailed, true)
+      assert.equal(sent.length, before + 1); const sm = sent[sent.length - 1]; assert.equal(sm.to, "x@example.com"); assert.equal(sm.cc, "info@cloudinstitution.com"); assert.equal(sm.attachments[0].contentType, "application/pdf"); assert.ok(sm.attachments[0].filename.endsWith("-signed.pdf"))
+      sent.pop() // keep the later checks on the offer emails unchanged
+      assert.equal((await call(SG, "POST", "/x", { body: { accept: true, name: "Someone Else", signature: png } }, { token })).status, 409, "can only be signed once")
+      const after = (await json(await call(SG, "GET", "/x", {}, { token }))).body; assert.equal(after.signed, true); assert.equal(after.signed_name, "Varshitha K")
+      const pdf = await call(SGP, "GET", "/x", {}, { token }); assert.equal(pdf.status, 200); const pb = Buffer.from(await pdf.arrayBuffer()); assert.equal(pb.subarray(0, 4).toString(), "%PDF"); assert.ok(pb.length > 20000)
+      const lst = (await json(await call(V, "GET", "/x", { cookie: ad }))).body.offers.find((x: any) => x.id === r3.body.offer.id); assert.equal(lst.has_signature, true); assert.equal(lst.signature, undefined, "the signature image is not sent in the list")
+    }
     assert.equal((await json(await call(VT, "GET", "/x", { cookie: ad }))).body.template.subject, "Hello {name} – {program}", "default unchanged by a one-off edit")
     assert.equal((await call(VT, "PUT", "/x", { cookie: ad, body: { reset: true } })).status, 200); assert.equal((await json(await call(VT, "GET", "/x", { cookie: ad }))).body.template.saved, false)
 
@@ -1732,7 +1756,7 @@ test("VTU internships: letter PDF, custom email draft (saved default / per-stude
     assert.equal((await call(VS, "POST", "/x", { cookie: ad, body: { mail_subject: "Edited {name}", mail_body: "Edited body" } }, { id })).status, 200); assert.equal(sent[3].subject, "Edited Varshitha K")
     assert.equal((await call(VS, "POST", "/x", { cookie: ad }, { id })).status, 200); assert.equal(sent[4].subject, "Edited Varshitha K", "resend repeats the stored draft")
     assert.equal((await call(VS, "POST", "/x", { cookie: ad }, { id: "nope" })).status, 404); assert.equal((await call(VS, "POST", "/x", { cookie: jn }, { id })).status, 403)
-    const pv = (await json(await call(VV, "GET", "/x", { cookie: ad }, { id }))).body; assert.equal(pv.text, "Edited body")
+    const pv = (await json(await call(VV, "GET", "/x", { cookie: ad }, { id }))).body; assert.match(pv.text, /^Edited body\n\nPlease sign your offer letter online/)
     const pr = await call(VP, "GET", "/x", { cookie: ad }, { id }); assert.equal(pr.status, 200); assert.equal(pr.headers.get("content-type"), "application/pdf"); assert.equal((await call(VP, "GET", "/x", { cookie: jn }, { id })).status, 403)
     const list = (await json(await call(V, "GET", "/x", { cookie: ad }))).body.offers; assert.equal(list.length, 5); assert.equal(list.find((o: any) => o.id === id).email_status, "sent")
     assert.equal((await call(VI, "DELETE", "/x", { cookie: jn }, { id })).status, 403); assert.equal((await call(VI, "DELETE", "/x", { cookie: ad }, { id })).status, 200); assert.equal((await call(VI, "DELETE", "/x", { cookie: ad }, { id })).status, 404)

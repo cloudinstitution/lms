@@ -11,6 +11,8 @@ export const VTU_ORG = {
 export type VtuLetter = {
   vtu_id: string; candidate_name: string; usn?: string; college?: string; program: string; weeks: number; offer_date: string
   coordinator_name: string; coordinator_title: string
+  /** Set once the intern has signed online. */
+  signature?: { data: string; name: string; at: string } | null
 }
 
 const longDate = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : iso)
@@ -120,6 +122,15 @@ export function buildVtuOfferPdf(o: VtuLetter, images: { logo?: LetterImage | nu
   const hw = (R - L) / 2
   const f2 = (label: string, x: number, fy: number, w: number) => { doc.text(label, x, fy); doc.line(x + doc.getTextWidth(label) + 6, fy + 2, x + w, fy + 2) }
   f2("Intern's Signature:", L, y + 34, hw - 14); f2("Date:", L + hw, y + 34, hw)
+  if (o.signature) {
+    const sg = o.signature, sx = L + doc.getTextWidth("Intern's Signature:") + 10
+    try { doc.addImage(sg.data, "PNG", sx, y + 14, 80, 24) } catch {}
+    const when = new Date(sg.at)
+    const day = when.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" })
+    const stamp = `${day}, ${when.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })} IST`
+    doc.setFont("times", "normal").setFontSize(10).text(day, L + hw + doc.getTextWidth("Date:") + 6, y + 32)
+    doc.setFontSize(7.5).setTextColor(90).text(`Digitally signed by ${sg.name} on ${stamp} · Ref ${o.vtu_id}`, L, y + 46); doc.setTextColor(0)
+  }
   y += 52
 
   // HOD authorisation box

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { readJson, withApi } from "@/lib/server/http"
+import { siteBaseUrl } from "@/lib/server/certificate-config"
 import { assertSameOrigin, requireSection } from "@/lib/server/session"
 import { createVtuInternship, emailVtu, getVtuTemplate, listVtuInternships } from "@/lib/server/vtu-service"
 
@@ -17,6 +18,6 @@ export const POST = withApi(async (req) => {
   await requireSection(req, "hr")
   const body = await readJson<any>(req)
   const offer = await createVtuInternship(body)
-  const email = body?.send_email === false ? { sent: false, skipped: true } : await emailVtu(offer.id)
+  const email = body?.send_email === false ? { sent: false, skipped: true } : await emailVtu(offer.id, undefined, siteBaseUrl(req))
   return NextResponse.json({ offer: { ...offer, email_status: email.sent ? "sent" : body?.send_email === false ? "not_sent" : "failed" }, email }, { status: 201 })
 })

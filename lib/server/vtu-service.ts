@@ -2,6 +2,7 @@ import { buildVtuOfferPdf } from "../vtu-pdf"
 import { getDb } from "./firebase-admin"
 import { ApiError } from "./http"
 import { LETTER_IMAGES } from "./letter-assets"
+import { randomBytes } from "crypto"
 import { sendMail } from "./mailer"
 import { DEFAULT_VTU_MAIL, vtuEmail, type VtuMailVars } from "./vtu-email"
 
@@ -59,7 +60,7 @@ export async function createVtuInternship(input: any) {
   const doc = {
     vtu_id: await nextVtuId(offer_date.slice(0, 4)), candidate_name: name, candidate_email: email, usn: str(input?.usn, 30).toUpperCase(), college: str(input?.college, 100),
     program, weeks: weeksRaw, offer_date, coordinator_name: str(input?.coordinator_name, 60) || "Poornima", coordinator_title: str(input?.coordinator_title, 60) || "Program Coordinator",
-    mail_subject: tpl.subject, mail_body: tpl.body, email_status: "not_sent", email_sent_at: "", email_error: "", created_at: nowIso(),
+    sign_token: randomBytes(24).toString("hex"), signed_at: "", mail_subject: tpl.subject, mail_body: tpl.body, email_status: "not_sent", email_sent_at: "", email_error: "", created_at: nowIso(),
   }
   const ref = getDb().collection("vtu_internships").doc()
   await ref.set(doc)
@@ -68,7 +69,7 @@ export async function createVtuInternship(input: any) {
 
 export async function listVtuInternships() {
   const snap = await getDb().collection("vtu_internships").get()
-  return snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+  return snap.docs.map((d) => { const { signature, ...rest } = d.data() as any; return { id: d.id, ...rest, has_signature: !!signature } }).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
 }
 
 export async function getVtuInternship(id: string) {
@@ -85,21 +86,31 @@ export async function deleteVtuInternship(id: string) {
 
 export async function vtuPdf(id: string) {
   const o = await getVtuInternship(id)
-  const doc = buildVtuOfferPdf(o, { logo: LETTER_IMAGES[LOGO] ?? null, seal: LETTER_IMAGES[SEAL] ?? null })
+  const doc = buildVtuOfferPdf(o.signature ? { ...o, signature: { data: o.signature, name: o.signed_name || o.candidate_name, at: o.signed_at } } : o, { logo: LETTER_IMAGES[LOGO] ?? null, seal: LETTER_IMAGES[SEAL] ?? null })
   return { bytes: Buffer.from(doc.output("arraybuffer")), filename: `VTU-Internship-Offer-${o.vtu_id}.pdf`, offer: o }
 }
 
 const longDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" })
-export const mailVars = (o: any): VtuMailVars => ({ name: o.candidate_name, program: o.program, weeks: String(o.weeks), date: longDate(o.offer_date), id: o.vtu_id, coordinator: o.coordinator_name })
+export const signUrl = (o: any, baseUrl?: string) => (baseUrl && o.sign_token ? `${baseUrl.replace(/\/+$/, "")}/sign/vtu/${o.sign_token}` : "")
+export const mailVars = (o: any, baseUrl?: string): VtuMailVars => ({ name: o.candidate_name, program: o.program, weeks: String(o.weeks), date: longDate(o.offer_date), id: o.vtu_id, coordinator: o.coordinator_name, sign_link: signUrl(o, baseUrl) })
 
 /** What the email will look like for this offer (used for the preview and for sending). */
-export function renderVtuMail(o: any, tpl?: VtuMailTemplate, logoCid?: string) {
-  return vtuEmail(tpl ?? { subject: o.mail_subject, body: o.mail_body }, mailVars(o), logoCid)
+export function renderVtuMail(o: any, tpl?: VtuMailTemplate, logoCid?: string, baseUrl?: string) {
+  return vtuEmail(tpl ?? { subject: o.mail_subject, body: o.mail_body }, mailVars(o, baseUrl), logoCid)
 }
 
 /** Emails the letter with the custom draft. If `draft` is given it replaces the stored draft for this offer. Never throws for a mail failure. */
-export async function emailVtu(id: string, draft?: { subject?: unknown; body?: unknown }): Promise<{ sent: boolean; error?: string }> {
-  let o = await getVtuInternship(id)
+/** Offers made before online signing existed get their signing token the first time it is needed. */
+export async function ensureSignToken(id: string): Promise<any> {
+  const o = await getVtuInternship(id)
+  if (o.sign_token) return o
+  const sign_token = randomBytes(24).toString("hex")
+  await getDb().collection("vtu_internships").doc(id).update({ sign_token })
+  return { ...o, sign_token }
+}
+
+export async function emailVtu(id: string, draft?: { subject?: unknown; body?: unknown }, baseUrl?: string): Promise<{ sent: boolean; error?: string }> {
+  let o = await ensureSignToken(id)
   if (draft && (draft.subject !== undefined || draft.body !== undefined)) {
     const t = cleanTemplate(draft.subject, draft.body)
     await getDb().collection("vtu_internships").doc(id).update({ mail_subject: t.subject, mail_body: t.body })
@@ -107,7 +118,7 @@ export async function emailVtu(id: string, draft?: { subject?: unknown; body?: u
   }
   const { bytes, filename } = await vtuPdf(id)
   const logo = LETTER_IMAGES[LOGO]
-  const mail = renderVtuMail(o, undefined, logo ? "company-logo" : undefined)
+  const mail = renderVtuMail(o, undefined, logo ? "company-logo" : undefined, baseUrl)
   try {
     await sendMail({
       to: o.candidate_email, replyTo: "info@cloudinstitution.com", subject: mail.subject, text: mail.text, html: mail.html,
