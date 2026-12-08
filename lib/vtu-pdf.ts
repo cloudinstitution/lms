@@ -14,7 +14,6 @@ export type VtuLetter = {
 }
 
 const longDate = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : iso)
-const months = (w: number) => { const m = Math.round((w / 4.345) * 2) / 2; return m <= 1 ? "1 month" : `${m} months` }
 
 /**
  * One-page "VTU Internship Offer Letter": header, subject, internship details (role from the designation), available domains,
@@ -72,7 +71,7 @@ export function buildVtuOfferPdf(o: VtuLetter, images: { logo?: LetterImage | nu
   rich([["We are pleased to offer you an internship opportunity at ", false], [VTU_ORG.name, true], [" under the VTU Internship Programme. Cloud Institution is a registered Memorandum of Understanding (MoU) partner of Visvesvaraya Technological University (VTU) and provides internship opportunities to VTU students under this programme.", false]], 6)
 
   heading("Internship Details")
-  const rows: [string, string][] = [["Role", role], ["Duration", `${o.weeks} weeks (${months(o.weeks)})`], ["Start Date", "Immediate"]]
+  const rows: [string, string][] = [["Role", role], ["Duration", `${o.weeks} weeks`], ["Start Date", "Immediate"]]
   const rh = 19, lw = 100
   doc.setDrawColor(200).setLineWidth(0.5)
   rows.forEach(([k, v], i) => {
