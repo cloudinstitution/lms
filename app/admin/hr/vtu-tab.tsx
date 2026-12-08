@@ -15,7 +15,7 @@ import { toast } from "sonner"
 const err = (e: unknown) => (e instanceof ApiFailure || e instanceof Error ? e.message : "Something went wrong")
 const sel = "h-10 rounded-md border bg-background px-3 text-sm"
 const todayIst = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10)
-const PROGRAMS = ["Data Analytics", "Python Full Stack Development", "Java Full Stack Development", "AI & Machine Learning", "Cloud Computing (AWS)", "Microsoft Azure", "DevOps", "UI/UX Design", "Web Development", "Cyber Security"]
+const PROGRAMS = ["Full Stack with AI Developer (GenAI & Robotics)", "Data Analytics", "Python Full Stack Development", "Java Full Stack Development", "AI & Machine Learning", "Cloud Computing (AWS)", "Microsoft Azure", "DevOps", "UI/UX Design", "Web Development", "Cyber Security"]
 const blank = () => ({ candidate_name: "", candidate_email: "", usn: "", college: "", program: PROGRAMS[0], programOther: "", weeks: "15", offer_date: todayIst(), coordinator_name: "Poornima", coordinator_title: "Program Coordinator", send_email: true })
 const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 const words = (q: string) => q.toLowerCase().split(/\s+/).filter(Boolean)
