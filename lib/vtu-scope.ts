@@ -104,4 +104,3 @@ export function vtuScope(designation: string): VtuScope {
   }
 }
 
-export const VTU_DOMAINS = ["Python Full Stack Development", "Java Full Stack Development", "Data Analytics with AI", "Generative AI", "Data Science with AI", "Cloud Computing & DevOps"]

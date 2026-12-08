@@ -1,6 +1,6 @@
 import { jsPDF } from "jspdf"
 import type { LetterImage } from "./internship-pdf"
-import { VTU_DOMAINS, vtuScope } from "./vtu-scope"
+import { vtuScope } from "./vtu-scope"
 
 export const VTU_ORG = {
   name: "Cloud Institution", website: "www.cloudinstitution.com", email: "info@cloudinstitution.com", phone: "+91 63619 58074",
@@ -82,12 +82,6 @@ export function buildVtuOfferPdf(o: VtuLetter, images: { logo?: LetterImage | nu
     doc.setFont("times", "normal").text(v, L + lw + 8, ry + 13, { maxWidth: R - L - lw - 14 })
   })
   y += rows.length * rh + 18
-
-  heading("Available Domains")
-  doc.setFont("times", "normal").setFontSize(10.5)
-  const colW = (R - L) / 3
-  VTU_DOMAINS.forEach((d, i) => doc.text(`${i + 1}. ${d}`, L + 8 + (i % 3) * colW, y + Math.floor(i / 3) * 15, { maxWidth: colW - 10 }))
-  y += 2 * 15 + 12
 
   heading("Scope of Work")
   rich([[`As a ${role}, you will work on live projects in your chosen domain. Your responsibilities will include:`, false]], 2)
