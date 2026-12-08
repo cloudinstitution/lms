@@ -1719,7 +1719,7 @@ test("VTU internships: letter PDF, custom email draft (saved default / per-stude
     assert.equal(m2.subject, "Hello Asha <i> – DevOps"); assert.ok(m2.text.includes("Your 12 weeks of DevOps") && m2.text.includes("{unknown}") && m2.text.includes("Ref CI-VTU-2026-002"))
     assert.ok(m2.html.includes("Asha &lt;i&gt;") && m2.html.includes("&lt;b&gt;Ref") && !m2.html.includes("<b>Ref"), "HTML-escaped")
     const r3 = await json(await call(V, "POST", "/x", { cookie: ad, body: { ...base, candidate_email: "x@example.com", mail_subject: "One-off for {name}", mail_body: "Only for {name}." } }))
-    assert.equal(sent[2].subject, "One-off for Varshitha K"); assert.match(sent[2].text, /^Only for Varshitha K\.\n\nPlease sign your offer letter online \(compulsory\): https?:\/\/\S+\/sign\/vtu\/[a-f0-9]{48}$/, "a draft without {sign_link} still carries the signing link")
+    assert.equal(sent[2].cc, "info@cloudinstitution.com", "the offer email is copied to the institute"); assert.equal(sent[2].subject, "One-off for Varshitha K"); assert.match(sent[2].text, /^Only for Varshitha K\.\n\nPlease sign your offer letter online \(compulsory\): https?:\/\/\S+\/sign\/vtu\/[a-f0-9]{48}$/, "a draft without {sign_link} still carries the signing link")
     // ---- online signing by the intern
     {
       const SG = await import("../../app/api/sign/vtu/[token]/route"), SGP = await import("../../app/api/sign/vtu/[token]/pdf/route"), SL = await import("../../app/api/admin/hr/vtu/[id]/sign-link/route")

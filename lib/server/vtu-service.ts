@@ -121,7 +121,7 @@ export async function emailVtu(id: string, draft?: { subject?: unknown; body?: u
   const mail = renderVtuMail(o, undefined, logo ? "company-logo" : undefined, baseUrl)
   try {
     await sendMail({
-      to: o.candidate_email, replyTo: "info@cloudinstitution.com", subject: mail.subject, text: mail.text, html: mail.html,
+      to: o.candidate_email, cc: "info@cloudinstitution.com", replyTo: "info@cloudinstitution.com", subject: mail.subject, text: mail.text, html: mail.html,
       attachments: [
         { filename, content: bytes, contentType: "application/pdf" },
         ...(logo ? [{ filename: "logo.png", content: Buffer.from(logo.data.split(",")[1], "base64"), contentType: "image/png", cid: "company-logo" }] : []),
