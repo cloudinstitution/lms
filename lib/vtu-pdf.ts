@@ -93,7 +93,7 @@ export function buildVtuOfferPdf(o: VtuLetter, images: { logo?: LetterImage | nu
   rich([["All internship policies and professional guidelines are set out in the ", false], ["Internship Manual", true], [", which will be shared with you on the day the programme begins.", false]], 6)
 
   heading("Acceptance Process")
-  const steps: [string, string, string][] = [["Sign this offer letter as the intern to confirm your acceptance ", "(compulsory).", ""], ["Optional: obtain the signature and seal of your HOD / Internship Coordinator in the section below.", "", ""], ["Email the signed copy to ", VTU_ORG.email, " within one month of receiving this letter."]]
+  const steps: [string, string, string][] = [["Sign this offer letter as the intern to confirm your acceptance ", "(compulsory).", ""], ["Optional: obtain the signature and seal of your HOD / Internship Coordinator in the section below.", "", ""]]
   steps.forEach(([a, b, c], i) => {
     doc.setFont("times", "normal").setFontSize(10.5).text(`${i + 1}.`, L + 8, y)
     let x = L + 24; doc.text(a, x, y); x += doc.getTextWidth(a)
