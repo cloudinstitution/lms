@@ -12,8 +12,8 @@ Greetings from Cloud Institution!
 Thank you for applying for an internship with us through the VTU Internship Portal. We are pleased to offer you a {weeks}-week internship in {program}.
 
 Your offer letter is attached to this email as a PDF. Please:
-1. Print the letter and fill in the Faculty Coordinator / HOD details on it.
-2. Get it signed and sealed by your HOD / Internship Coordinator.
+1. Print the letter and sign it yourself (the intern's signature is compulsory).
+2. If your college requires it, also get it signed and sealed by your HOD / Internship Coordinator (optional).
 3. Reply to this email with the signed copy within one month.
 
 The Internship Manual and the program schedule will be shared with you on the day of commencement.

@@ -93,10 +93,12 @@ export function buildVtuOfferPdf(o: VtuLetter, images: { logo?: LetterImage | nu
   rich([["All internship policies and professional guidelines are set out in the ", false], ["Internship Manual", true], [", which will be shared with you on the day the programme begins.", false]], 6)
 
   heading("Acceptance Process")
-  ;[["Sign this offer letter to confirm your acceptance.", false], ["Obtain the signature and seal of your HOD / Internship Coordinator in the section below.", false], ["Email the signed copy to ", true]].forEach(([t, em], i) => {
+  const steps: [string, string, string][] = [["Sign this offer letter as the intern to confirm your acceptance ", "(compulsory).", ""], ["Optional: obtain the signature and seal of your HOD / Internship Coordinator in the section below.", "", ""], ["Email the signed copy to ", VTU_ORG.email, " within one month of receiving this letter."]]
+  steps.forEach(([a, b, c], i) => {
     doc.setFont("times", "normal").setFontSize(10.5).text(`${i + 1}.`, L + 8, y)
-    if (em) { doc.text(String(t), L + 24, y); const x = L + 24 + doc.getTextWidth(String(t)); doc.setFont("times", "bold").text(VTU_ORG.email, x, y); const bw = doc.getTextWidth(VTU_ORG.email); doc.setFont("times", "normal").text(" within one month of receiving this letter.", x + bw, y) }
-    else doc.text(String(t), L + 24, y)
+    let x = L + 24; doc.text(a, x, y); x += doc.getTextWidth(a)
+    if (b) { doc.setFont("times", "bold").text(b, x, y); x += doc.getTextWidth(b); doc.setFont("times", "normal") }
+    if (c) doc.text(c, x, y)
     y += 14
   })
   y += 4
@@ -113,11 +115,19 @@ export function buildVtuOfferPdf(o: VtuLetter, images: { logo?: LetterImage | nu
   doc.setFont("times", "normal").setFontSize(9).setTextColor(110).text(VTU_ORG.name, R - 53, sy + 72, { align: "center" }); doc.setTextColor(0)
   y = Math.max(y, sy + 72) + 6
 
+  // intern signature (compulsory)
+  doc.setFont("times", "bold").setFontSize(10.5).setTextColor(...blue).text("Intern's Acceptance (compulsory)", L, y + 10); doc.setTextColor(0)
+  doc.setFont("times", "normal").setFontSize(10).setDrawColor(120).setLineWidth(0.4)
+  const hw = (R - L) / 2
+  const f2 = (label: string, x: number, fy: number, w: number) => { doc.text(label, x, fy); doc.line(x + doc.getTextWidth(label) + 6, fy + 2, x + w, fy + 2) }
+  f2("Intern's Signature:", L, y + 34, hw - 14); f2("Date:", L + hw, y + 34, hw)
+  y += 52
+
   // HOD authorisation box
   const bh = 90
   doc.setDrawColor(...blue).setLineWidth(0.8).rect(L, y, R - L, bh)
   doc.setFillColor(238, 242, 250).rect(L, y, R - L, 17, "F"); doc.rect(L, y, R - L, 17)
-  doc.setFont("times", "bold").setFontSize(10.5).setTextColor(...blue).text("Authorisation by Internship In-charge Faculty / HOD", L + 8, y + 12); doc.setTextColor(0)
+  doc.setFont("times", "bold").setFontSize(10.5).setTextColor(...blue).text("Authorisation by Internship In-charge Faculty / HOD (optional)", L + 8, y + 12); doc.setTextColor(0)
   doc.setFont("times", "normal").setFontSize(10).setDrawColor(120).setLineWidth(0.4)
   const half = (R - L) / 2
   const field = (label: string, x: number, fy: number) => { doc.text(label, x, fy); const lx = x + doc.getTextWidth(label) + 6; doc.line(lx, fy + 2, x + half - 14, fy + 2) }
