@@ -12,7 +12,7 @@ import { toast } from "react-toastify"
 
 type Topic = { id: string; label: string }
 type Turn = { question: string; answer: string; score?: number }
-type Evaluation = { score: number; feedback: string; better_answer: string }
+type Evaluation = { score: number; feedback: string; better_answer: string; model_answer?: string }
 type Report = { overall_score: number; verdict: string; strengths: string[]; improvements: string[]; study_next: string[]; per_question: { score: number; summary: string }[] }
 
 const err = (e: unknown) => (e instanceof ApiFailure || e instanceof Error ? e.message : "Something went wrong")
@@ -223,7 +223,7 @@ export default function MockInterviewPage() {
                 <div className="rounded-md bg-slate-50 p-3 text-sm dark:bg-slate-800/50">
                   <div className="mb-1 font-medium">Your last answer: <span className={scoreColor(feedback.score)}>{feedback.score}/10</span></div>
                   <p>{feedback.feedback}</p>
-                  {feedback.better_answer && <p className="mt-1 text-muted-foreground"><b>A strong answer:</b> {feedback.better_answer}</p>}
+                  {feedback.model_answer ? <div className="mt-2 rounded border border-emerald-200 bg-emerald-50 p-2 dark:border-emerald-900 dark:bg-emerald-950/30"><b>Model answer:</b><p className="whitespace-pre-wrap">{feedback.model_answer}</p></div> : feedback.better_answer ? <p className="mt-1 text-muted-foreground"><b>A strong answer:</b> {feedback.better_answer}</p> : null}
                 </div>
               )}
               {!paused && <><div className="flex items-start gap-3 rounded-md border border-purple-200 bg-purple-50 p-4 dark:border-purple-900 dark:bg-purple-950/30">
@@ -248,7 +248,7 @@ export default function MockInterviewPage() {
           <Card>
             <CardHeader><CardTitle className="flex flex-wrap items-center justify-between gap-3 text-base"><span className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-emerald-600" />Interview report — {topic.label} · {level}</span><span className={`text-3xl font-bold ${scoreColor(report.overall_score, 100)}`}>{report.overall_score}<span className="text-sm text-muted-foreground">/100</span></span></CardTitle></CardHeader>
             <CardContent className="space-y-4 text-sm">
-              {feedback && <div className="rounded-md bg-slate-50 p-3 dark:bg-slate-800/50"><div className="font-medium">Last answer: <span className={scoreColor(feedback.score)}>{feedback.score}/10</span></div><p>{feedback.feedback}</p></div>}
+              {feedback && <div className="rounded-md bg-slate-50 p-3 dark:bg-slate-800/50"><div className="font-medium">Last answer: <span className={scoreColor(feedback.score)}>{feedback.score}/10</span></div><p>{feedback.feedback}</p>{feedback.model_answer ? <div className="mt-2 rounded border border-emerald-200 bg-emerald-50 p-2 dark:border-emerald-900 dark:bg-emerald-950/30"><b>Model answer:</b><p className="whitespace-pre-wrap">{feedback.model_answer}</p></div> : feedback.better_answer ? <p className="mt-1 text-muted-foreground"><b>A strong answer:</b> {feedback.better_answer}</p> : null}</div>}
               <p>{report.verdict}</p>
               {leaves > 0 && <p className="text-amber-700">You left the interview window {leaves} time{leaves === 1 ? "" : "s"} during this interview.</p>}
               <div className="grid gap-4 sm:grid-cols-2">

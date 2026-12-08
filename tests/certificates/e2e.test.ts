@@ -2080,7 +2080,7 @@ test("Mock interview question bank: admin manages scenario questions by topic/se
     reply = () => JSON.stringify({ evaluation: { score: 7, feedback: "Good.", better_answer: "Cover NAT and routes." } })
     const a1 = (await json(await call(I, "POST", "/x", { cookie: jn, body: { action: "answer", topic: "aws", level: "Fresher", total: 3, section: "VPC", transcript: [{ question: st.question, answer: "I would check the route table." }] } }))).body
     const body1 = seen[0]; assert.match(body1.system, /reference_answer/); assert.match(body1.system, /Never require an exact or complete match/); assert.match(body1.messages[0].content, /reference_answer/); assert.ok(body1.messages[0].content.includes(vpcQs.find((q) => q.question === st.question)!.model_answer.slice(0, 30)))
-    assert.notEqual(a1.question, st.question); assert.ok(vpcQs.some((q) => q.question === a1.question)); assert.equal(a1.number, 2); assert.doesNotMatch(body1.messages[0].content, /"question":"[^"]*","candidate_answer":[^}]*"question"/)
+    assert.notEqual(a1.question, st.question); assert.ok(vpcQs.some((q) => q.question === a1.question)); assert.equal(a1.number, 2); assert.equal(a1.evaluation.model_answer, vpcQs.find((q) => q.question === st.question)!.model_answer, "the admin's model answer is shown after submitting"); assert.doesNotMatch(body1.messages[0].content, /"question":"[^"]*","candidate_answer":[^}]*"question"/)
     assert.doesNotMatch(body1.messages[0].content, /ask question 2/, "the AI is told not to invent the next question")
     // a topic with no bank questions still works fully with AI-generated questions
     reply = () => JSON.stringify({ question: "What is a Python decorator?" })

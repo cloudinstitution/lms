@@ -26,7 +26,7 @@ export type TopicId = (typeof TOPICS)[number]["id"]
 export const LEVELS = ["Fresher", "Intermediate", "Advanced"] as const
 
 export type Turn = { question: string; answer: string; score?: number }
-export type Evaluation = { score: number; feedback: string; better_answer: string }
+export type Evaluation = { score: number; feedback: string; better_answer: string; model_answer?: string }
 export type Report = { overall_score: number; verdict: string; strengths: string[]; improvements: string[]; study_next: string[]; per_question: { score: number; summary: string }[] }
 
 const API = "https://api.anthropic.com/v1/messages"
@@ -139,6 +139,8 @@ export async function answerInterview(user: StudentUser, input: any) {
       : { task: `Evaluate the candidate's answer to question ${last}, then ask question ${last + 1} of ${total}.`, interview: history, reply_format: { evaluation: evalShape, question: "string" } }
   const out = await askJson(SYSTEM(topic, level, total, hasRef), JSON.stringify(payload), final ? 1200 : 700)
   const evaluation = evalOf(out?.evaluation)
+  const modelAnswer = refOf(turns[last - 1].question)
+  if (modelAnswer) evaluation.model_answer = modelAnswer
   turns[last - 1].score = evaluation.score
   if (!final) {
     const question = nextFromBank || cap(out?.question, 600)
