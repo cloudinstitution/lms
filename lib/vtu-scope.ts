@@ -86,10 +86,16 @@ const SCOPES: { match: RegExp; role: string; scope: string[] }[] = [
   ] },
 ]
 
+/** The programs offered in the VTU tab's picker. */
+export const VTU_PROGRAMS = ["Full Stack with AI Developer (GenAI & Robotics)", "Data Analytics", "Python Full Stack Development", "Java Full Stack Development", "AI & Machine Learning", "Cloud Computing (AWS)", "Microsoft Azure", "DevOps", "UI/UX Design", "Web Development", "Cyber Security"]
+
 /** Role and scope for a designation. Anything unknown gets a general scope that names the designation. */
 export function vtuScope(designation: string): VtuScope {
   const d = String(designation ?? "").trim()
-  const hit = SCOPES.find((s) => s.match.test(d))
+  // Only the programs in the picker get a ready-made scope. Anything the admin types in "Other" is used exactly as typed,
+  // so words like "AI" or "Python" inside a custom position never switch it to a different program.
+  const norm = (x: string) => x.toLowerCase().replace(/\s+/g, " ").trim()
+  const hit = VTU_PROGRAMS.some((n) => norm(n) === norm(d)) ? SCOPES.find((s) => s.match.test(d)) : undefined
   if (hit) return { role: hit.role, scope: hit.scope }
   const base = d || "Software"
   return {

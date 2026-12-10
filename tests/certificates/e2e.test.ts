@@ -1767,6 +1767,8 @@ test("VTU sheet upload: finds Name/Email columns by heading (any order/wording),
   const { vtuScope } = await import("../../lib/vtu-scope")
   assert.match(vtuScope("Cyber Security").role, /Cyber Security Intern/); assert.notDeepEqual(vtuScope("Cyber Security").scope, vtuScope("Data Analytics").scope)
   assert.match(vtuScope("Full Stack with AI Developer (GenAI & Robotics)").scope.join(" "), /robotics/i); assert.equal(vtuScope("Quantum Basket Weaving").role, "Quantum Basket Weaving Intern")
+  for (const typed of ["Data Entry with AI Support", "Python Trainer Assistant", "AI Prompt Writer", "Cloud Sales Executive", "Web Content Writer"]) { assert.equal(vtuScope(typed).role, `${typed} Intern`, typed); assert.match(vtuScope(typed).scope[0], new RegExp(typed)) }
+  assert.equal(vtuScope("  cyber   security ").role, "Cyber Security Intern")
   const { parseStudentSheet } = await import("../../lib/vtu-sheet")
   const XLSX = await import("xlsx")
   // a real .xlsx round-trip, columns in an unusual order with different wording and blank lines
