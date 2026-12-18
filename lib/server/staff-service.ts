@@ -59,6 +59,16 @@ export async function updateStaff(id: string, actorId: string, input: Record<str
   if (!snap.exists) throw new ApiError(404, "User not found")
   const patch: Record<string, unknown> = {}
   if (input.name !== undefined) { const n = str(input.name); if (!n) throw new ApiError(400, "Name is required"); patch.name = n }
+  if (input.email !== undefined) {
+    const email = str(input.email).toLowerCase()
+    if (!EMAIL.test(email)) throw new ApiError(400, "Enter a valid email address")
+    if (email !== String(snap.data()!.username || "").toLowerCase()) {
+      const db = getDb()
+      const [staff, students] = await Promise.all([db.collection("admin").where("username", "==", email).get(), db.collection("students").where("username", "==", email).get()])
+      if (staff.docs.some((d) => d.id !== id) || !students.empty) throw new ApiError(409, "A user with this email already exists")
+      patch.username = email
+    }
+  }
   if (input.password !== undefined && input.password !== "") {
     if (typeof input.password !== "string" || input.password.length < 6) throw new ApiError(400, "Password must be at least 6 characters")
     patch.password = input.password

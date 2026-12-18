@@ -1621,6 +1621,11 @@ test("Users & roles: admin creates staff with a role; each role reaches only its
   assert.equal((await call(UI, "PATCH", "/x", { cookie: ad, body: { role: "hr" } }, { id: "docAdmin" })).status, 400, "can't demote yourself")
   assert.equal((await call(UI, "DELETE", "/x", { cookie: ad }, { id: "docAdmin" })).status, 400, "can't delete yourself")
   assert.equal((await call(UI, "PATCH", "/x", { cookie: ad, body: { name: "Z" } }, { id: "nope" })).status, 404)
+  // edit name and email
+  assert.equal((await call(UI, "PATCH", "/x", { cookie: ad, body: { name: "Hema H", email: "not-an-email" } }, { id: hr.id })).status, 400)
+  assert.equal((await call(UI, "PATCH", "/x", { cookie: ad, body: { email: "pia@x.com" } }, { id: hr.id })).status, 409, "email already used by another staff member")
+  const ed = await call(UI, "PATCH", "/x", { cookie: ad, body: { name: "Hema H", email: "Hema.H@X.com" } }, { id: hr.id }); assert.equal(ed.status, 200); const edb = (await json(ed)).body.user; assert.equal(edb.name, "Hema H"); assert.equal(edb.email, "hema.h@x.com")
+  await login("hema.h@x.com", "newpass1"); assert.equal((await call(UI, "PATCH", "/x", { cookie: ad, body: { name: "Hema H", email: "hema.h@x.com" } }, { id: hr.id })).status, 200, "saving the same email is fine")
   // delete: access ends immediately
   assert.equal((await call(UI, "DELETE", "/x", { cookie: ad }, { id: pl.id })).status, 200)
   assert.equal((await call(JB, "GET", "/x", { cookie: p })).status, 401)

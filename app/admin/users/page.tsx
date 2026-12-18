@@ -34,6 +34,7 @@ export default function UsersPage() {
   const [forbidden, setForbidden] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
   const [draft, setDraft] = useState<string[]>([])
+  const [details, setDetails] = useState<{ id: string; name: string; email: string } | null>(null)
 
   const load = useCallback(async () => {
     try { setUsers((await api("/api/admin/users")).users) } catch (e) { if (e instanceof ApiFailure && e.message.toLowerCase().includes("administrator")) setForbidden(true); else toast.error(err(e)) }
@@ -52,6 +53,10 @@ export default function UsersPage() {
   }
   const savePages = async (u: StaffRow) => {
     try { await api(`/api/admin/users/${u.id}`, { method: "PATCH", body: { sections: draft } }); toast.success(`${u.name}'s pages updated — they need to log in again`); setEditing(null); load() } catch (e) { toast.error(err(e)) }
+  }
+  const saveDetails = async () => {
+    if (!details) return
+    try { await api(`/api/admin/users/${details.id}`, { method: "PATCH", body: { name: details.name, email: details.email } }); toast.success("User updated. If the email changed, they log in with the new one."); setDetails(null); load() } catch (e) { toast.error(err(e)) }
   }
   const changeRole = async (u: StaffRow, role: string) => {
     try { await api(`/api/admin/users/${u.id}`, { method: "PATCH", body: { role } }); toast.success(`${u.name} is now ${roleDef(role)?.label}`) } catch (e) { toast.error(err(e)) }
@@ -136,12 +141,26 @@ export default function UsersPage() {
                       {u.sections === null ? "All pages" : u.sections.length === 0 ? "Dashboard only" : u.sections.map((k) => ADMIN_SECTIONS.find((p) => p.key === k)?.label ?? k).join(", ")}
                     </td>
                     <td className="px-3 py-2 text-right whitespace-nowrap">
+                      <Button size="sm" variant="outline" onClick={() => setDetails(details?.id === u.id ? null : { id: u.id, name: u.name, email: u.email })}>Edit</Button>{" "}
                       {u.sections !== null && <><Button size="sm" variant="outline" onClick={() => { setEditing(editing === u.id ? null : u.id); setDraft(u.sections ?? []) }}>Pages</Button>{" "}</>}
                       <Button size="sm" variant="outline" onClick={() => sendLogin(u)}>Email login</Button>{" "}
                       <Button size="sm" variant="outline" onClick={() => resetPassword(u)}>Reset password</Button>{" "}
                       <Button size="icon" variant="ghost" onClick={() => remove(u)} aria-label={`Delete ${u.name}`}><Trash2 className="h-4 w-4" /></Button>
                     </td>
                   </tr>
+                  {details?.id === u.id && (
+                    <tr className="border-t bg-muted/30">
+                      <td colSpan={5} className="space-y-3 px-3 py-3">
+                        <div className="text-sm font-medium">Edit user</div>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <Input placeholder="Full name" value={details.name} onChange={(e) => setDetails({ ...details, name: e.target.value })} />
+                          <Input type="email" placeholder="Email (used to log in)" value={details.email} onChange={(e) => setDetails({ ...details, email: e.target.value })} />
+                        </div>
+                        <p className="text-xs text-muted-foreground">Role, pages and password are changed with the controls in the row. Changing the email changes what they type to log in.</p>
+                        <div className="flex gap-2"><Button size="sm" onClick={saveDetails}>Save</Button><Button size="sm" variant="ghost" onClick={() => setDetails(null)}>Cancel</Button></div>
+                      </td>
+                    </tr>
+                  )}
                   {editing === u.id && (
                     <tr className="border-t bg-muted/30">
                       <td colSpan={5} className="space-y-3 px-3 py-3">
