@@ -10,7 +10,6 @@ import { copyVerifyLink } from "@/lib/verify-link"
 import { parseLatLng } from "@/lib/geo"
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
-import VtuTab from "./vtu-tab"
 import MouTab from "./mou-tab"
 
 const todayIst = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10)
@@ -261,7 +260,7 @@ export default function HrPage() {
       </div>
 
       <Tabs defaultValue="employees">
-        <TabsList className="flex-wrap"><TabsTrigger value="employees">Employees</TabsTrigger><TabsTrigger value="attendance">Attendance</TabsTrigger><TabsTrigger value="leaves">Leaves</TabsTrigger><TabsTrigger value="holidays">Holidays</TabsTrigger><TabsTrigger value="payslips">Payslips</TabsTrigger><TabsTrigger value="offers">Offer letters</TabsTrigger><TabsTrigger value="internships">Internships</TabsTrigger><TabsTrigger value="vtu">VTU Internship</TabsTrigger><TabsTrigger value="mou">MOU</TabsTrigger></TabsList>
+        <TabsList className="flex-wrap"><TabsTrigger value="employees">Employees</TabsTrigger><TabsTrigger value="attendance">Attendance</TabsTrigger><TabsTrigger value="leaves">Leaves</TabsTrigger><TabsTrigger value="holidays">Holidays</TabsTrigger><TabsTrigger value="payslips">Payslips</TabsTrigger><TabsTrigger value="offers">Offer letters</TabsTrigger><TabsTrigger value="internships">Internships</TabsTrigger><TabsTrigger value="mou">MOU</TabsTrigger></TabsList>
 
         <TabsContent value="employees" className="space-y-4">
           <Card>
@@ -576,7 +575,6 @@ export default function HrPage() {
           </div>
         </TabsContent>
 
-        <TabsContent value="vtu"><VtuTab /></TabsContent>
         <TabsContent value="mou"><MouTab /></TabsContent>
       </Tabs>
     </div>

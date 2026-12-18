@@ -154,7 +154,7 @@ Access is enforced on the server (`requireSection`) as well as in the menu. Chan
 
 **Login email:** creating a user emails them their login page, email, password, role and pages (untick "Email the login details" to skip). If the email can't be sent the account is still created and you're told why; use **Email login** on the user's row to resend. It uses the same `GMAIL_USER` + `GMAIL_APP_PASSWORD` (or SMTP) setup as the internship letters, and the link uses `NEXT_PUBLIC_SITE_URL` when set.
 
-## VTU internship offer letters (admin → HR → "VTU Internship" tab)
+## VTU internship offer letters (admin → "VTU Internship" page, its own menu entry; HR Managers have it by default, and it can be granted separately in Users & Roles)
 
 For students who join through the VTU Internship Portal. Enter the student (name, email, optional USN/college), program, weeks (default 15), offer date and coordinator; a one-page **Internship Offer Letter** in the Cloud Institution format is generated (with the HOD / Faculty authorization block to sign and seal) and emailed as a PDF. Each offer gets an ID like `CI-VTU-2026-001`.
 

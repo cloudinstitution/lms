@@ -280,6 +280,13 @@ export async function requireSection(req: NextRequest, section: string): Promise
   return user
 }
 
+/** Allow staff who have any one of these admin pages (e.g. the new VTU page, or HR & Employees as before). */
+export async function requireAnySection(req: NextRequest, sections: string[]): Promise<StaffUser> {
+  const user = await requireUser(req)
+  if (user.role === "student" || user.role === "learner" || user.role === "employee" || (user.sections !== null && !sections.some((x) => user.sections!.includes(x)))) throw new ApiError(403, "You don't have access to this page.")
+  return user
+}
+
 /**
  * CSRF defence for state-changing requests: the browser always sends Origin on cross-site POST/PUT,
  * so if it is present it must match this host. (The cookie is also SameSite=Lax.)
