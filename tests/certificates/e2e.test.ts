@@ -1607,7 +1607,7 @@ test("Users & roles: admin creates staff with a role; each role reaches only its
   assert.equal((await call(HR, "GET", "/x", { cookie: p })).status, 403)
   assert.equal((await call(U, "GET", "/x", { cookie: h })).status, 403)
   // menus match
-  assert.deepEqual(RC.getNavigationForRole("hr").map((i) => i.name), ["Dashboard", "HR & Employees", "VTU Internship", "Notifications"]); assert.ok(RC.canAccessPath("hr", "/admin/vtu")); assert.equal(RC.canAccessPath("teacher", "/admin/vtu"), false); assert.deepEqual(RC.getNavigationForRole("teacher", ["vtu"]).map((i) => i.name), ["Dashboard", "VTU Internship"])
+  assert.deepEqual(RC.getNavigationForRole("hr").map((i) => i.name), ["Dashboard", "HR & Employees", "VTU Internship", "MOU", "Notifications"]); assert.ok(RC.canAccessPath("hr", "/admin/vtu")); assert.equal(RC.canAccessPath("teacher", "/admin/vtu"), false); assert.deepEqual(RC.getNavigationForRole("teacher", ["vtu"]).map((i) => i.name), ["Dashboard", "VTU Internship"])
   assert.ok(RC.canAccessPath("placement", "/admin/job")); assert.equal(RC.canAccessPath("placement", "/admin/hr"), false); assert.equal(RC.canAccessPath("hr", "/admin/users"), false)
   assert.ok(RC.getNavigationForRole("admin").some((i) => i.href === "/admin/users")); assert.equal(RC.getNavigationForRole("teacher").some((i) => i.href === "/admin/users"), false)
   // change role: takes effect on the very next request; password reset; guards

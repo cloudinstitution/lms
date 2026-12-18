@@ -1,6 +1,6 @@
 import JSZip from "jszip"
 import { ApiError, readJsonOptional, withApi } from "@/lib/server/http"
-import { assertSameOrigin, requireSection } from "@/lib/server/session"
+import { assertSameOrigin, requireAnySection } from "@/lib/server/session"
 import { listMous, mouDocx, mouPdf } from "@/lib/server/mou-service"
 
 export const maxDuration = 300
@@ -13,7 +13,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/
  */
 export const POST = withApi(async (req) => {
   assertSameOrigin(req)
-  await requireSection(req, "hr")
+  await requireAnySection(req, ["mou", "hr"])
   const b = await readJsonOptional<any>(req)
   const want = Array.isArray(b?.ids) ? new Set(b.ids.map(String)) : null
   const format = b?.format === "pdf" || b?.format === "both" ? b.format : "docx"

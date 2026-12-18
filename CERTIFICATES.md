@@ -178,7 +178,7 @@ Set the office once per company: **Admin → HR → Employees → Edit companies
 
 Note: a browser location can be faked by a determined person; this is a practical check, not a guarantee.
 
-## MOU for companies (admin → HR → "MOU" tab)
+## MOU for companies (admin → "MOU" page, its own menu entry; HR Managers have it by default)
 
 Makes a Memorandum of Understanding for each company from your Word template (letterhead and layout unchanged) and emails it with a custom draft.
 

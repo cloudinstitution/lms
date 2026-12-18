@@ -1,6 +1,6 @@
 "use client"
 
-import { GraduationCap, MessageSquare,
+import { FileSignature, GraduationCap, MessageSquare,
     Award,
     Bell,
     BookOpen,
@@ -42,6 +42,7 @@ export const roleConfigs: Record<string, RoleConfig> = {
       { name: "Enrollments", href: "/admin/enrollments", icon: ShoppingCart },
       { name: "HR & Employees", href: "/admin/hr", icon: Briefcase },
       { name: "VTU Internship", href: "/admin/vtu", icon: GraduationCap },
+      { name: "MOU", href: "/admin/mou", icon: FileSignature },
       { name: "Course Quizzes", href: "/admin/course-quizzes", icon: FileText },
       { name: "Courses", href: "/admin/courses", icon: BookOpen },
       { name: "Schedule", href: "/admin/schedule", icon: Calendar },

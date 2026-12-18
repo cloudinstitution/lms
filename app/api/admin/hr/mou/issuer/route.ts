@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { readJson, withApi } from "@/lib/server/http"
-import { assertSameOrigin, requireSection } from "@/lib/server/session"
+import { assertSameOrigin, requireAnySection } from "@/lib/server/session"
 import { getIssuerSettings, getMouMailTemplate, getMouTemplateFile, removeSignatureImage, saveIssuerSettings, saveSignatureImage } from "@/lib/server/mou-service"
 
 /** Everything the MOU tab needs for one issuing company: signer, signature, email draft, template. */
@@ -10,14 +10,14 @@ async function bundle(issuer: unknown) {
 }
 
 export const GET = withApi(async (req) => {
-  await requireSection(req, "hr")
+  await requireAnySection(req, ["mou", "hr"])
   return NextResponse.json(await bundle(new URL(req.url).searchParams.get("issuer")))
 })
 
 /** PUT { issuer, signer_name, signer_title, digital?, signature? (base64 image), remove_signature? } */
 export const PUT = withApi(async (req) => {
   assertSameOrigin(req)
-  await requireSection(req, "hr")
+  await requireAnySection(req, ["mou", "hr"])
   const b = await readJson<any>(req)
   if (b.signature) await saveSignatureImage(b.issuer, b.signature)
   if (b.remove_signature === true) await removeSignatureImage(b.issuer)
